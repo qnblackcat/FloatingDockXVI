@@ -71,7 +71,7 @@ typedef NS_ENUM(NSInteger, FDXDockStyle) {
     FDXDockStyleNone = 3,
 };
 
-static BOOL enabled, hideDockBG, removeSeparator;
+static BOOL enabled, hideDockBG, removeSeparator, hideDockInFolder;
 static NSInteger dockStyle, maxRecents, maxDockIcons, dockVisibility;
 
 static BOOL dockHiddenInApps() {
@@ -168,6 +168,7 @@ static void loadPreferences() {
     enabled = dict[@"enabled"] ? [dict[@"enabled"] boolValue] : NO;
     hideDockBG = dict[@"hideDockBG"] ? [dict[@"hideDockBG"] boolValue] : NO;
     removeSeparator = dict[@"removeSeparator"] ? [dict[@"removeSeparator"] boolValue] : NO;
+    hideDockInFolder = dict[@"hideDockInFolder"] ? [dict[@"hideDockInFolder"] boolValue] : NO;
 
     dockStyle = dict[@"dockStyle"] ? [dict[@"dockStyle"] integerValue] : FDXDockStyleRecents;
     maxRecents = dict[@"maxRecents"] ? [dict[@"maxRecents"] integerValue] : 3;
@@ -181,8 +182,10 @@ static void loadPreferences() {
     return YES;
 }
 
+// Skipping %orig keeps the dock visible while a folder is open; calling it restores iOS's default (dock hides).
 - (void)_configureFloatingDockBehaviorAssertionForOpenFolder:(id)arg1 atLevel:(NSUInteger)arg2 {
     lastFloatingDockController = self;
+    if (hideDockInFolder) %orig;
 }
 
 - (BOOL)_canPresentFloatingDock {

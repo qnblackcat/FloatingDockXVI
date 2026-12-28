@@ -26,6 +26,7 @@ static NSString *const preferencesNotification = @"com.nahtedetihw.floatingdockx
 @end
 
 @interface SBFloatingDockController : NSObject
+- (instancetype)initWithWindowScene:(id)arg1 homeScreenContextProvider:(id)arg2 applicationController:(id)arg3;
 -(void)_dismissFloatingDockIfPresentedAnimated:(BOOL)arg1 completionHandler:(/*^block*/id)arg2;
 -(void)_presentFloatingDockIfDismissedAnimated:(BOOL)arg1 completionHandler:(/*^block*/id)arg2;
 @end
@@ -36,6 +37,16 @@ static NSString *const preferencesNotification = @"com.nahtedetihw.floatingdockx
 
 @interface SBHomeScreenViewController : UIViewController
 @property (nonatomic) SBFloatingDockBehaviorAssertion *homeScreenFloatingDockAssertion;
+@end
+
+@interface SBApplicationController : NSObject
++ (id)sharedInstance;
+@end
+
+@interface SBHomeScreenController : NSObject
+@property (nonatomic) NSHashTable *additionalFloatingDockControllers;
+- (void)_configureFloatingDockController:(id)arg1 forWindowScene:(id)arg2;
+- (void)updateHomeScreenTraitOverridesForWindowScene:(id)arg1;
 @end
 
 @interface SBIconController : UIViewController
@@ -191,6 +202,23 @@ static void loadPreferences() {
 - (BOOL)_canPresentFloatingDock {
     lastFloatingDockController = self;
     return %orig;
+}
+%end
+
+// iOS 27 only creates the dock controller when SBFEffectiveDeviceClass() is iPad and no longer asks +isFloatingDockSupported,
+// but -createModalLibraryControllerForWindowScene: still does and asserts that the controller exists (SpringBoard aborts).
+// Create it here the same way %orig does on iPad.
+%hook SBHomeScreenController
+- (id)createFloatingDockControllerIfSupportedForWindowScene:(id)windowScene {
+    id original = %orig;
+    if (original || ![%c(SBFloatingDockController) instancesRespondToSelector:@selector(initWithWindowScene:homeScreenContextProvider:applicationController:)]) return original;
+
+    SBFloatingDockController *controller = [[%c(SBFloatingDockController) alloc] initWithWindowScene:windowScene homeScreenContextProvider:self applicationController:[%c(SBApplicationController) sharedInstance]];
+    [self _configureFloatingDockController:controller forWindowScene:windowScene];
+    [self updateHomeScreenTraitOverridesForWindowScene:windowScene];
+    if (!self.additionalFloatingDockControllers) self.additionalFloatingDockControllers = [NSHashTable weakObjectsHashTable];
+    [self.additionalFloatingDockControllers addObject:controller];
+    return controller;
 }
 %end
 
